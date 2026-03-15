@@ -201,6 +201,13 @@
     color: var(--border-darker);
   }
 
+  .edit-icon {
+    flex: 0 0 24px;
+    text-align: right;
+    font-size: 12px;
+    color: var(--border-dark);
+  }
+
   .empty-state {
     padding: 40px 16px;
     text-align: center;
@@ -209,7 +216,12 @@
     line-height: 1.6;
   }
 
-  /* Clear button */
+  /* Bottom buttons */
+  .data-buttons {
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-dark);
+  }
+
   .btn-clear {
     padding: 10px 16px;
     text-align: center;
@@ -218,13 +230,15 @@
     letter-spacing: 1px;
     color: var(--border-darker);
     cursor: pointer;
-    border-top: 1px solid var(--border-dark);
-    flex-shrink: 0;
     background: var(--bg);
-    border-bottom: none;
-    border-left: none;
-    border-right: none;
+    border: none;
+    border-bottom: 1px solid var(--bg-sunken);
     width: 100%;
+    display: block;
+  }
+
+  .btn-clear:last-child {
+    border-bottom: none;
   }
 
   .btn-clear:active {
@@ -481,7 +495,12 @@
     </div>
   </div>
 
-  <button class="btn-clear hidden" id="clearBtn" onclick="clearAll()">Clear All</button>
+  <div class="data-buttons" id="dataButtons">
+    <button class="btn-clear" onclick="exportData()">Export Data</button>
+    <button class="btn-clear" onclick="document.getElementById('importFile').click()">Import Data</button>
+    <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+    <button class="btn-clear hidden" id="clearBtn" onclick="clearAll()">Clear All</button>
+  </div>
 </div>
 
 <div class="tab-content" id="tabMetrics">
@@ -567,20 +586,7 @@
     });
   }
 
-  // Seed historical data (one-time)
-  function seedData() {
-    const times = [
-      [10,16],[10,21],[10,26],[10,32],[10,39],[10,47],[10,55],[11,2],[11,6]
-    ];
-    const today = new Date();
-    return times.map(function(t) {
-      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), t[0], t[1], 0);
-      const start = d.getTime();
-      return { start: start, end: start + 60000, duration: 60000 };
-    }).reverse();
-  }
-
-  // Migrate from localStorage if needed, then load from IndexedDB
+  // Load from IndexedDB (migrate from localStorage if needed)
   openDB().then(function() {
     return dbLoadAll();
   }).then(function(items) {
@@ -593,13 +599,9 @@
         if (saved) {
           contractions = JSON.parse(saved);
           localStorage.removeItem('contractions');
+          return dbSaveAll();
         }
       } catch(e) {}
-      // Seed if still empty
-      if (contractions.length === 0) {
-        contractions = seedData();
-      }
-      return dbSaveAll();
     }
   }).then(function() {
     renderList();
@@ -703,7 +705,8 @@
         '<span>' + num + '</span>' +
         '<span>' + time + '</span>' +
         '<span>' + dur + '</span>' +
-        '<span>' + interval + '</span>';
+        '<span>' + interval + '</span>' +
+        '<span class="edit-icon">&#9998;</span>';
 
       row.addEventListener('click', (function(idx) {
         return function() { openEdit(idx); };
@@ -910,6 +913,35 @@
       renderList();
       updateStats();
     }
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(contractions, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'contractions.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importData(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (Array.isArray(data) && data.length > 0) {
+          contractions = data.sort(function(a, b) { return b.start - a.start; });
+          save();
+          renderList();
+          updateStats();
+        }
+      } catch(err) {}
+    };
+    reader.readAsText(file);
+    event.target.value = '';
   }
 
   // Register service worker
