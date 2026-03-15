@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1a1a18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Contraction Timer</title>
+<style>
+  @font-face {
+    font-family: 'SystemFont';
+    src: local('Segoe UI'), local('Tahoma'), local('Arial');
+  }
+
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    --bg: #f0efe9;
+    --fg: #1a1a18;
+    --bg-raised: #e6e5df;
+    --bg-sunken: #d6d5cf;
+    --border-light: #fafaf6;
+    --border-dark: #8a8a82;
+    --border-darker: #5a5a54;
+    --accent: #1a1a18;
+  }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+  }
+
+  /* Timer section */
+  .timer-section {
+    padding: 20px 16px 16px;
+    text-align: center;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border-dark);
+  }
+
+  .timer-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 6px;
+    color: var(--border-darker);
+  }
+
+  .timer-display {
+    font-size: 48px;
+    font-weight: 300;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    line-height: 1;
+    margin-bottom: 16px;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+
+  .timer-display.active {
+    color: var(--fg);
+  }
+
+  /* The big button */
+  .btn-main {
+    width: 100%;
+    padding: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    cursor: pointer;
+    border: 2px solid var(--border-darker);
+    background: var(--bg-raised);
+    color: var(--fg);
+    border-top-color: var(--border-light);
+    border-left-color: var(--border-light);
+    box-shadow: inset 1px 1px 0 var(--border-light), inset -1px -1px 0 var(--border-dark);
+    transition: none;
+  }
+
+  .btn-main:active {
+    border-top-color: var(--border-darker);
+    border-left-color: var(--border-darker);
+    border-bottom-color: var(--border-light);
+    border-right-color: var(--border-light);
+    box-shadow: inset -1px -1px 0 var(--border-light), inset 1px 1px 0 var(--border-dark);
+  }
+
+  .btn-main.recording {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    border-bottom: 1px solid var(--border-dark);
+    flex-shrink: 0;
+  }
+
+  .stat {
+    flex: 1;
+    padding: 10px 8px;
+    text-align: center;
+    border-right: 1px solid var(--border-dark);
+  }
+
+  .stat:last-child {
+    border-right: none;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--border-darker);
+    margin-bottom: 2px;
+  }
+
+  .stat-value {
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+
+  /* Contractions list */
+  .list-header {
+    padding: 8px 16px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--border-darker);
+    border-bottom: 1px solid var(--border-dark);
+    display: flex;
+    flex-shrink: 0;
+  }
+
+  .list-header span:nth-child(1) { flex: 0 0 40px; }
+  .list-header span:nth-child(2) { flex: 1; }
+  .list-header span:nth-child(3) { flex: 0 0 70px; text-align: right; }
+  .list-header span:nth-child(4) { flex: 0 0 70px; text-align: right; }
+
+  .list-container {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .contraction-row {
+    display: flex;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--bg-sunken);
+    align-items: center;
+    font-size: 14px;
+  }
+
+  .contraction-row span:nth-child(1) {
+    flex: 0 0 40px;
+    font-weight: 700;
+    font-size: 12px;
+    color: var(--border-darker);
+  }
+
+  .contraction-row span:nth-child(2) {
+    flex: 1;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 13px;
+  }
+
+  .contraction-row span:nth-child(3) {
+    flex: 0 0 70px;
+    text-align: right;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-weight: 700;
+  }
+
+  .contraction-row span:nth-child(4) {
+    flex: 0 0 70px;
+    text-align: right;
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: var(--border-darker);
+  }
+
+  .empty-state {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--border-darker);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  /* Clear button */
+  .btn-clear {
+    padding: 10px 16px;
+    text-align: center;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--border-darker);
+    cursor: pointer;
+    border-top: 1px solid var(--border-dark);
+    flex-shrink: 0;
+    background: var(--bg);
+    border-bottom: none;
+    border-left: none;
+    border-right: none;
+    width: 100%;
+  }
+
+  .btn-clear:active {
+    background: var(--bg-sunken);
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  /* Edit modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(26, 26, 24, 0.4);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-overlay.visible {
+    display: flex;
+  }
+
+  .modal {
+    background: var(--bg);
+    border: 2px solid var(--border-darker);
+    border-top-color: var(--border-light);
+    border-left-color: var(--border-light);
+    box-shadow: 4px 4px 0 rgba(0,0,0,0.15);
+    width: 280px;
+    max-width: 90vw;
+  }
+
+  .modal-title {
+    background: var(--fg);
+    color: var(--bg);
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .modal-field {
+    margin-bottom: 12px;
+  }
+
+  .modal-field label {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--border-darker);
+    margin-bottom: 4px;
+  }
+
+  .modal-field input {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 16px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    border: 2px solid var(--border-darker);
+    border-top-color: var(--border-darker);
+    border-left-color: var(--border-darker);
+    border-bottom-color: var(--border-light);
+    border-right-color: var(--border-light);
+    background: #fff;
+    color: var(--fg);
+    box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);
+  }
+
+  .modal-field input:focus {
+    outline: none;
+    border-color: var(--fg);
+  }
+
+  .modal-buttons {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+
+  .modal-btn {
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 2px solid var(--border-darker);
+    background: var(--bg-raised);
+    color: var(--fg);
+    border-top-color: var(--border-light);
+    border-left-color: var(--border-light);
+    box-shadow: inset 1px 1px 0 var(--border-light), inset -1px -1px 0 var(--border-dark);
+  }
+
+  .modal-btn:active {
+    border-top-color: var(--border-darker);
+    border-left-color: var(--border-darker);
+    border-bottom-color: var(--border-light);
+    border-right-color: var(--border-light);
+    box-shadow: inset -1px -1px 0 var(--border-light), inset 1px 1px 0 var(--border-dark);
+  }
+
+  .modal-btn-delete {
+    margin-right: auto;
+    color: var(--border-darker);
+    font-weight: 400;
+  }
+
+  .contraction-row {
+    cursor: pointer;
+  }
+
+  .contraction-row:active {
+    background: var(--bg-sunken);
+  }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border-dark);
+  }
+
+  .tab {
+    flex: 1;
+    padding: 8px;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    background: var(--bg-sunken);
+    color: var(--border-darker);
+    border: none;
+    border-right: 1px solid var(--border-dark);
+    border-bottom: 2px solid transparent;
+  }
+
+  .tab:last-child {
+    border-right: none;
+  }
+
+  .tab.active {
+    background: var(--bg);
+    color: var(--fg);
+    border-bottom: 2px solid var(--fg);
+  }
+
+  .tab:active {
+    background: var(--bg-raised);
+  }
+
+  .tab-content {
+    display: none;
+    flex-direction: column;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .tab-content.active {
+    display: flex;
+  }
+
+  /* Metrics */
+  .metrics-container {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0;
+  }
+
+  .metrics-section {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--bg-sunken);
+  }
+
+  .metrics-section-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--border-darker);
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--bg-sunken);
+  }
+
+  .metrics-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 13px;
+  }
+
+  .metrics-row-label {
+    color: var(--border-darker);
+  }
+
+  .metrics-row-value {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-weight: 700;
+  }
+
+  .metrics-row-na {
+    color: var(--border-dark);
+    font-weight: 400;
+  }
+</style>
+</head>
+<body>
+
+<div class="timer-section">
+  <div class="timer-label" id="timerLabel">Press start when contraction begins</div>
+  <div class="timer-display" id="timerDisplay">0:00</div>
+  <button class="btn-main" id="mainBtn" onclick="toggle()">Start</button>
+</div>
+
+<div class="stats-bar">
+  <div class="stat">
+    <div class="stat-label">Count</div>
+    <div class="stat-value" id="statCount">0</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Avg Duration</div>
+    <div class="stat-value" id="statDuration">--</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Avg Interval</div>
+    <div class="stat-value" id="statInterval">--</div>
+  </div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab active" onclick="switchTab('timer')">History</button>
+  <button class="tab" onclick="switchTab('metrics')">Metrics</button>
+</div>
+
+<div class="tab-content active" id="tabTimer">
+  <div class="list-header">
+    <span>#</span>
+    <span>Time</span>
+    <span>Duration</span>
+    <span>Interval</span>
+  </div>
+
+  <div class="list-container" id="listContainer">
+    <div class="empty-state" id="emptyState">
+      No contractions recorded yet.<br>Tap Start when a contraction begins.
+    </div>
+  </div>
+
+  <button class="btn-clear hidden" id="clearBtn" onclick="clearAll()">Clear All</button>
+</div>
+
+<div class="tab-content" id="tabMetrics">
+  <div class="metrics-container" id="metricsContainer"></div>
+</div>
+
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <div class="modal-title">Edit Contraction</div>
+    <div class="modal-body">
+      <div class="modal-field">
+        <label>Duration (m:ss)</label>
+        <input type="text" id="editDuration" inputmode="numeric" placeholder="1:30">
+      </div>
+      <div class="modal-field">
+        <label>Start Time (h:mm am/pm)</label>
+        <input type="text" id="editTime" placeholder="3:45 pm">
+      </div>
+      <div class="modal-buttons">
+        <button class="modal-btn modal-btn-delete" onclick="deleteContraction()">Delete</button>
+        <button class="modal-btn" onclick="closeEdit()">Cancel</button>
+        <button class="modal-btn" onclick="saveEdit()">OK</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let recording = false;
+  let startTime = null;
+  let timerInterval = null;
+  let contractions = [];
+
+  const mainBtn = document.getElementById('mainBtn');
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerLabel = document.getElementById('timerLabel');
+  const listContainer = document.getElementById('listContainer');
+  const emptyState = document.getElementById('emptyState');
+  const clearBtn = document.getElementById('clearBtn');
+  const statCount = document.getElementById('statCount');
+  const statDuration = document.getElementById('statDuration');
+  const statInterval = document.getElementById('statInterval');
+
+  // IndexedDB storage
+  let db = null;
+
+  function openDB() {
+    return new Promise(function(resolve, reject) {
+      const req = indexedDB.open('ContractionTimer', 1);
+      req.onupgradeneeded = function(e) {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('contractions')) {
+          d.createObjectStore('contractions', { keyPath: 'start' });
+        }
+      };
+      req.onsuccess = function(e) { db = e.target.result; resolve(db); };
+      req.onerror = function(e) { reject(e); };
+    });
+  }
+
+  function dbLoadAll() {
+    return new Promise(function(resolve, reject) {
+      const tx = db.transaction('contractions', 'readonly');
+      const store = tx.objectStore('contractions');
+      const req = store.getAll();
+      req.onsuccess = function() {
+        // Sort newest first
+        var items = req.result.sort(function(a, b) { return b.start - a.start; });
+        resolve(items);
+      };
+      req.onerror = function(e) { reject(e); };
+    });
+  }
+
+  function dbSaveAll() {
+    return new Promise(function(resolve, reject) {
+      const tx = db.transaction('contractions', 'readwrite');
+      const store = tx.objectStore('contractions');
+      store.clear();
+      contractions.forEach(function(c) { store.put(c); });
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = function(e) { reject(e); };
+    });
+  }
+
+  // Seed historical data (one-time)
+  function seedData() {
+    const times = [
+      [10,16],[10,21],[10,26],[10,32],[10,39],[10,47],[10,55],[11,2],[11,6]
+    ];
+    const today = new Date();
+    return times.map(function(t) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate(), t[0], t[1], 0);
+      const start = d.getTime();
+      return { start: start, end: start + 60000, duration: 60000 };
+    }).reverse();
+  }
+
+  // Migrate from localStorage if needed, then load from IndexedDB
+  openDB().then(function() {
+    return dbLoadAll();
+  }).then(function(items) {
+    if (items.length > 0) {
+      contractions = items;
+    } else {
+      // Try migrating from localStorage
+      try {
+        var saved = localStorage.getItem('contractions');
+        if (saved) {
+          contractions = JSON.parse(saved);
+          localStorage.removeItem('contractions');
+        }
+      } catch(e) {}
+      // Seed if still empty
+      if (contractions.length === 0) {
+        contractions = seedData();
+      }
+      return dbSaveAll();
+    }
+  }).then(function() {
+    renderList();
+    updateStats();
+  });
+
+  function toggle() {
+    if (!recording) {
+      startContraction();
+    } else {
+      stopContraction();
+    }
+  }
+
+  function startContraction() {
+    recording = true;
+    startTime = Date.now();
+    mainBtn.textContent = 'Stop';
+    mainBtn.classList.add('recording');
+    timerLabel.textContent = 'Contraction in progress';
+    timerDisplay.classList.add('active');
+    timerInterval = setInterval(updateTimer, 100);
+  }
+
+  function stopContraction() {
+    recording = false;
+    const endTime = Date.now();
+    const duration = endTime - startTime;
+
+    clearInterval(timerInterval);
+
+    const entry = {
+      start: startTime,
+      end: endTime,
+      duration: duration
+    };
+
+    contractions.unshift(entry);
+    save();
+
+    mainBtn.textContent = 'Start';
+    mainBtn.classList.remove('recording');
+    timerLabel.textContent = 'Press start when contraction begins';
+    timerDisplay.classList.remove('active');
+    timerDisplay.textContent = formatMs(duration);
+
+    renderList();
+    updateStats();
+  }
+
+  function updateTimer() {
+    const elapsed = Date.now() - startTime;
+    timerDisplay.textContent = formatMs(elapsed);
+  }
+
+  function formatMs(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    return min + ':' + String(sec).padStart(2, '0');
+  }
+
+  function formatTime(timestamp) {
+    const d = new Date(timestamp);
+    let h = d.getHours();
+    const ampm = h >= 12 ? 'pm' : 'am';
+    h = h % 12 || 12;
+    const m = String(d.getMinutes()).padStart(2, '0');
+    return h + ':' + m + ' ' + ampm;
+  }
+
+  function renderList() {
+    if (contractions.length === 0) {
+      emptyState.classList.remove('hidden');
+      clearBtn.classList.add('hidden');
+      listContainer.innerHTML = '';
+      listContainer.appendChild(emptyState);
+      return;
+    }
+
+    emptyState.classList.add('hidden');
+    clearBtn.classList.remove('hidden');
+    listContainer.innerHTML = '';
+
+    contractions.forEach((c, i) => {
+      const row = document.createElement('div');
+      row.className = 'contraction-row';
+
+      const num = contractions.length - i;
+      const time = formatTime(c.start);
+      const dur = formatMs(c.duration);
+
+      let interval = '--';
+      if (i < contractions.length - 1) {
+        const next = contractions[i + 1];
+        const gap = c.start - next.start;
+        interval = formatMs(gap);
+      }
+
+      row.innerHTML =
+        '<span>' + num + '</span>' +
+        '<span>' + time + '</span>' +
+        '<span>' + dur + '</span>' +
+        '<span>' + interval + '</span>';
+
+      row.addEventListener('click', (function(idx) {
+        return function() { openEdit(idx); };
+      })(i));
+
+      listContainer.appendChild(row);
+    });
+  }
+
+  function updateStats() {
+    statCount.textContent = contractions.length;
+
+    if (contractions.length === 0) {
+      statDuration.textContent = '--';
+      statInterval.textContent = '--';
+      return;
+    }
+
+    const avgDur = contractions.reduce((s, c) => s + c.duration, 0) / contractions.length;
+    statDuration.textContent = formatMs(avgDur);
+
+    if (contractions.length >= 2) {
+      let totalGap = 0;
+      for (let i = 0; i < contractions.length - 1; i++) {
+        totalGap += contractions[i].start - contractions[i + 1].start;
+      }
+      const avgGap = totalGap / (contractions.length - 1);
+      statInterval.textContent = formatMs(avgGap);
+    } else {
+      statInterval.textContent = '--';
+    }
+  }
+
+  function save() {
+    if (db) {
+      dbSaveAll().catch(function() {});
+    }
+  }
+
+  let editIndex = -1;
+  const editModal = document.getElementById('editModal');
+  const editDuration = document.getElementById('editDuration');
+  const editTime = document.getElementById('editTime');
+
+  function openEdit(i) {
+    editIndex = i;
+    const c = contractions[i];
+    editDuration.value = formatMs(c.duration);
+    editTime.value = formatTime(c.start);
+    editModal.classList.add('visible');
+    editDuration.focus();
+  }
+
+  function closeEdit() {
+    editModal.classList.remove('visible');
+    editIndex = -1;
+  }
+
+  function parseDuration(str) {
+    str = str.trim();
+    const parts = str.split(':');
+    if (parts.length === 2) {
+      const min = parseInt(parts[0]) || 0;
+      const sec = parseInt(parts[1]) || 0;
+      return (min * 60 + sec) * 1000;
+    }
+    return null;
+  }
+
+  function parseTime(str) {
+    str = str.trim().toLowerCase();
+    const match = str.match(/^(\d{1,2}):(\d{2})\s*(am|pm)$/);
+    if (!match) return null;
+    let h = parseInt(match[1]);
+    const m = parseInt(match[2]);
+    const ampm = match[3];
+    if (ampm === 'pm' && h !== 12) h += 12;
+    if (ampm === 'am' && h === 12) h = 0;
+    const d = new Date(contractions[editIndex].start);
+    d.setHours(h, m, d.getSeconds(), d.getMilliseconds());
+    return d.getTime();
+  }
+
+  function saveEdit() {
+    if (editIndex < 0) return;
+    const dur = parseDuration(editDuration.value);
+    const time = parseTime(editTime.value);
+    if (dur === null || dur <= 0) { editDuration.focus(); return; }
+    if (time === null) { editTime.focus(); return; }
+
+    contractions[editIndex].start = time;
+    contractions[editIndex].duration = dur;
+    contractions[editIndex].end = time + dur;
+    save();
+    renderList();
+    updateStats();
+    closeEdit();
+  }
+
+  function deleteContraction() {
+    if (editIndex < 0) return;
+    contractions.splice(editIndex, 1);
+    save();
+    renderList();
+    updateStats();
+    closeEdit();
+  }
+
+  // Close modal on overlay click
+  editModal.addEventListener('click', function(e) {
+    if (e.target === editModal) closeEdit();
+  });
+
+  // Tab switching
+  function switchTab(tab) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    if (tab === 'timer') {
+      document.querySelectorAll('.tab')[0].classList.add('active');
+      document.getElementById('tabTimer').classList.add('active');
+    } else {
+      document.querySelectorAll('.tab')[1].classList.add('active');
+      document.getElementById('tabMetrics').classList.add('active');
+      renderMetrics();
+    }
+  }
+
+  function renderMetrics() {
+    const container = document.getElementById('metricsContainer');
+    if (contractions.length === 0) {
+      container.innerHTML = '<div class="empty-state">No data yet.<br>Record some contractions first.</div>';
+      return;
+    }
+
+    const now = Date.now();
+    const windows = [
+      { label: 'Last 30 Minutes', ms: 30 * 60 * 1000 },
+      { label: 'Last 1 Hour', ms: 60 * 60 * 1000 },
+      { label: 'Last 2 Hours', ms: 2 * 60 * 60 * 1000 },
+      { label: 'All Time', ms: Infinity }
+    ];
+
+    let html = '';
+    windows.forEach(function(w) {
+      const filtered = w.ms === Infinity
+        ? contractions
+        : contractions.filter(function(c) { return (now - c.start) <= w.ms; });
+
+      html += '<div class="metrics-section">';
+      html += '<div class="metrics-section-title">' + w.label + '</div>';
+
+      if (filtered.length === 0) {
+        html += '<div class="metrics-row"><span class="metrics-row-label">No contractions in this window</span></div>';
+        html += '</div>';
+        return;
+      }
+
+      // Count
+      html += '<div class="metrics-row"><span class="metrics-row-label">Contractions</span><span class="metrics-row-value">' + filtered.length + '</span></div>';
+
+      // Avg duration
+      var avgDur = filtered.reduce(function(s, c) { return s + c.duration; }, 0) / filtered.length;
+      html += '<div class="metrics-row"><span class="metrics-row-label">Avg Duration</span><span class="metrics-row-value">' + formatMs(avgDur) + '</span></div>';
+
+      // Min/Max duration
+      var minDur = Math.min.apply(null, filtered.map(function(c) { return c.duration; }));
+      var maxDur = Math.max.apply(null, filtered.map(function(c) { return c.duration; }));
+      html += '<div class="metrics-row"><span class="metrics-row-label">Shortest</span><span class="metrics-row-value">' + formatMs(minDur) + '</span></div>';
+      html += '<div class="metrics-row"><span class="metrics-row-label">Longest</span><span class="metrics-row-value">' + formatMs(maxDur) + '</span></div>';
+
+      // Avg interval (need at least 2)
+      if (filtered.length >= 2) {
+        // Sort by start time descending (most recent first) for interval calc
+        var sorted = filtered.slice().sort(function(a, b) { return b.start - a.start; });
+        var totalGap = 0;
+        for (var i = 0; i < sorted.length - 1; i++) {
+          totalGap += sorted[i].start - sorted[i + 1].start;
+        }
+        var avgGap = totalGap / (sorted.length - 1);
+        html += '<div class="metrics-row"><span class="metrics-row-label">Avg Interval</span><span class="metrics-row-value">' + formatMs(avgGap) + '</span></div>';
+
+        // Min/Max interval
+        var intervals = [];
+        for (var i = 0; i < sorted.length - 1; i++) {
+          intervals.push(sorted[i].start - sorted[i + 1].start);
+        }
+        html += '<div class="metrics-row"><span class="metrics-row-label">Shortest Interval</span><span class="metrics-row-value">' + formatMs(Math.min.apply(null, intervals)) + '</span></div>';
+        html += '<div class="metrics-row"><span class="metrics-row-label">Longest Interval</span><span class="metrics-row-value">' + formatMs(Math.max.apply(null, intervals)) + '</span></div>';
+      } else {
+        html += '<div class="metrics-row"><span class="metrics-row-label">Avg Interval</span><span class="metrics-row-value metrics-row-na">--</span></div>';
+      }
+
+      html += '</div>';
+    });
+
+    container.innerHTML = html;
+  }
+
+  function clearAll() {
+    if (confirm('Clear all contractions?')) {
+      contractions = [];
+      save();
+      timerDisplay.textContent = '0:00';
+      renderList();
+      updateStats();
+    }
+  }
+
+  // Register service worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(function() {});
+  }
+</script>
+
+</body>
+</html>
